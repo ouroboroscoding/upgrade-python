@@ -52,24 +52,38 @@ def _get_versions(
 	"""
 
 	# Get the current versions from the upgrades directory
-	lVersions = []
+	dVersions = { }
 	try:
 		sPath = '%s/upgrades' % module_path
 		for o in scandir(sPath):
 			if o.is_file() and UpgradeScriptRegex.match(o.name):
-				l = [s.replace('_', '.') for s in o.name[1:-3].split('_v')]
-				lVersions.append({
-					'module': o.name[:-3],
-					'at': l[0],
-					'to': l[1]
-				})
+				l = [ s.replace('_', '.') for s in o.name[1:-3].split('_v') ]
+				try:
+					dVersions[l[0]].append({
+						'module': o.name[:-3],
+						'to': l[1]
+					})
+				except KeyError as e:
+					dVersions[l[0]] = [ {
+						'module': o.name[:-3],
+						'to': l[1]
+					} ]
+
 	except FileNotFoundError as e:
 		print(messages.no_path % e.filename, file = stderr)
-		return []
+		return [ ]
+
+	# Convert the dict to a list, with the individual paths for a version
+	lVersions = [ {
+		'at': at,
+		'paths': sorted(l,
+			key = cmp_to_key(lambda a, b: version_compare(a['to'], b['to']))
+		)
+	} for at,l in dVersions.items() ]
 
 	# Sort them by 'at'
 	lVersions.sort(
-		key=cmp_to_key(lambda a, b: version_compare(a['at'], b['at']))
+		key = cmp_to_key(lambda a, b: version_compare(a['at'], b['at']))
 	)
 
 	# Return the versions found
@@ -133,17 +147,17 @@ def set_latest(
 ) -> bool:
 	"""Set Latest
 
-	Sets the current version to the last upgradable version. This is useful if \
-	the system is being installed from scratch and will already be up to date. \
-	If no upgrade scripts are found, uses the `initial` value which has a \
+	Sets the current version to the last upgradable version. This is useful if
+	the system is being installed from scratch and will already be up to date.
+	If no upgrade scripts are found, uses the `initial` value which has a
 	default of "1.0.0"
 
 	Arguments:
 		data_path (str): The path where the version file can be stored
 		module_path (str): The path to the module
-		initial (str): Optional, the initial version to set the module to if \
+		initial (str): Optional, the initial version to set the module to if
 			no upgrade scripts are found
-		messages (UpgradeMessages): The messages to display to the user, \
+		messages (UpgradeMessages): The messages to display to the user,
 			specifically `no_path`
 
 	Returns:
@@ -159,7 +173,7 @@ def set_latest(
 
 	# Else, use the 'to' of the last version
 	else:
-		sVersion = lVersions[-1]['to']
+		sVersion = lVersions[-1]['paths'][-1]['to']
 
 	# Using the module path, get the name of the file, get the versions
 	#	available, and store the "to" of the last one
@@ -249,8 +263,9 @@ def upgrade(
 
 		# Ask them to provide it
 		iVersion = _version_prompt(lVersions, messages)
+		sVersion = lVersions[iVersion]['at']
 
-		# If they deciced to quit
+		# If they decided to quit
 		if iVersion is None:
 			return 0
 
@@ -258,7 +273,7 @@ def upgrade(
 	else:
 
 		# If it's the last version
-		if sVersion == lVersions[-1]['to']:
+		if sVersion == lVersions[-1]['paths'][-1]['to']:
 			print(messages.up_to_date)
 			return 0
 
@@ -285,20 +300,27 @@ def upgrade(
 	#	remaining to update to the latest
 	while iVersion < len(lVersions):
 
+		# If we've already surpassed this version, skip it
+		if version_compare(sVersion, lVersions[iVersion]['at']) > 0:
+			iVersion += 1
+			continue
+
 		# If we're in module mode
 		if mode == 'module':
 
 			# Load the module
 			oVer = import_module('%s.upgrades.%s' % (
 				sModule,
-				lVersions[iVersion]['module']
+				lVersions[iVersion]['paths'][-1]['module']
 			))
 
 		# Else, if we're in project mode
 		elif mode == 'project':
 
 			# Load the module
-			oVer = import_module('upgrades.%s' % lVersions[iVersion]['module'])
+			oVer = import_module(
+				'upgrades.%s' % lVersions[iVersion]['paths'][-1]['module']
+			)
 
 		# Run the the upgrade, if it fails
 		if not oVer.run():
@@ -306,7 +328,8 @@ def upgrade(
 			return 1
 
 		# Store the new "at" version using the "to" from this one
-		to_file(sFile, lVersions[iVersion]['to'])
+		sVersion = lVersions[iVersion]['paths'][-1]['to']
+		to_file(sFile, sVersion)
 
 		# Increase the version and loop back around
 		iVersion += 1

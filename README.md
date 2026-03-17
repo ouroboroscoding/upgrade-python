@@ -1,5 +1,11 @@
-# Upgrade by Ouroboros Coding Inc.
+# upgrade_oc by Ouroboros Coding Inc.
 [![pypi version](https://img.shields.io/pypi/v/upgrade_oc.svg)](https://pypi.org/project/upgrade_oc) ![MIT License](https://img.shields.io/pypi/l/upgrade_oc.svg)
+
+Please see [LICENSE](https://github.com/ouroboroscoding/upgrade-python/blob/main/LICENSE)
+for further information.
+
+See [Releases](https://github.com/ouroboroscoding/upgrade-python/blob/main/releases.md)
+for changes from release to release.
 
 Methods to easily update data associated with services and projects created by
 Ouroboros Coding Inc. to their latest version.
