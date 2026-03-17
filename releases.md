@@ -1,0 +1,4 @@
+# upgrade_oc releases
+
+## 1.1.1
+- Upgrades no longer need to be sequentially run. Multiple upgrade paths can be built by creating files that jump from one version to another. e.g. If we had a service that has been upgraded from 1.0.0 to 1.1.0, with the appropriate v1_0_0_v1_1_0.py file, when we change to 1.2.0 you can now provide two files, the traditional v1_1_0_v1_2_0.py which would upgrade from 1.1.0 to 1.2.0, as well as additional v1_0_0_v1_2_0.py file which would be required to upgrade directly from 1.0.0 to 1.2.0 for those clients that didn't get the 1.1.0 upgrade, and may not be able to run the upgrades sequentially due to fundamental changes to the underlining system.
